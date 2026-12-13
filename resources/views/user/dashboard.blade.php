@@ -1,32 +1,75 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Pengguna — Gizi-Kita')
+@section('title', 'Dashboard Saya — Gizi-Kita')
 
 @push('head')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 @endpush
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Halo, {{ $user->name }}!</h1>
-            <p class="text-sm text-slate-500">Ringkasan status gizi dan riwayat pemantauan Anda.</p>
+            <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-bold text-slate-900">Halo, {{ $user->name }}!</h1>
+                @if($streak > 0)
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                        Streak: {{ $streak }} hari
+                    </span>
+                @endif
+            </div>
+            <p class="text-sm text-slate-500">Ringkasan asupan kalori, makronutrisi, dan status gizi pribadi Anda.</p>
         </div>
-        <a href="{{ route('pemantauan.index') }}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 shadow-sm">
-            + Catat Pengukuran Baru
-        </a>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('diary.index') }}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 shadow-sm">
+                + Catat Makanan
+            </a>
+            <a href="{{ route('exercise.index') }}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                + Catat Olahraga
+            </a>
+            <a href="{{ route('pemantauan.index') }}" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50">
+                + Catat Pengukuran
+            </a>
+        </div>
     </div>
 
     <div class="grid md:grid-cols-3 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Profil Singkat</h2>
-            <dl class="mt-4 space-y-2 text-sm">
-                <div class="flex justify-between"><dt class="text-slate-500">Nama</dt><dd class="font-semibold text-slate-900">{{ $user->name }}</dd></div>
-                <div class="flex justify-between"><dt class="text-slate-500">Usia</dt><dd class="font-semibold text-slate-900">{{ $user->age }} tahun</dd></div>
-                <div class="flex justify-between"><dt class="text-slate-500">Jenis Kelamin</dt><dd class="font-semibold text-slate-900">{{ $user->gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</dd></div>
-            </dl>
-            <a href="{{ route('profile.edit') }}" class="mt-4 inline-block text-xs font-semibold text-emerald-700 hover:underline">Edit Profil &rarr;</a>
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Kalori Hari Ini</h2>
+                <a href="{{ route('targets.index') }}" class="text-xs font-semibold text-emerald-700 hover:underline">Atur Target</a>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+                <span class="text-3xl font-extrabold text-slate-900">{{ number_format($todaySummary['consumed']['calories']) }}</span>
+                <span class="text-sm text-slate-500">/ {{ number_format($todaySummary['target_calories']) }} kkal</span>
+            </div>
+            <p class="mt-2 text-xs {{ $todaySummary['remaining_calories'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }} font-medium">
+                Sisa hari ini: {{ number_format($todaySummary['remaining_calories']) }} kkal
+                @if($todaySummary['burned_calories'] > 0)
+                    (+{{ number_format($todaySummary['burned_calories']) }} olahraga)
+                @endif
+            </p>
+            <a href="{{ route('diary.index') }}" class="mt-4 inline-block text-xs font-semibold text-emerald-700 hover:underline">Buka Food Diary &rarr;</a>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Makronutrisi Hari Ini</h2>
+            @php $pct = $todaySummary['macro_pct']; @endphp
+            @if(($pct['carbohydrate'] + $pct['protein'] + $pct['fat']) > 0)
+                <div class="mt-3 flex items-center gap-4">
+                    <div class="h-24 w-24 flex-shrink-0">
+                        <canvas id="macroDonutChart"></canvas>
+                    </div>
+                    <div class="text-xs space-y-1 text-slate-600">
+                        <div>Karbo: <strong class="text-slate-900">{{ $pct['carbohydrate'] }}%</strong> ({{ number_format($todaySummary['consumed']['carbohydrate'], 1) }} g)</div>
+                        <div>Protein: <strong class="text-slate-900">{{ $pct['protein'] }}%</strong> ({{ number_format($todaySummary['consumed']['protein'], 1) }} g)</div>
+                        <div>Lemak: <strong class="text-slate-900">{{ $pct['fat'] }}%</strong> ({{ number_format($todaySummary['consumed']['fat'], 1) }} g)</div>
+                    </div>
+                </div>
+            @else
+                <p class="mt-4 text-sm text-slate-400">Belum ada makanan tercatat hari ini.</p>
+                <a href="{{ route('diary.index') }}" class="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline">Catat makanan &rarr;</a>
+            @endif
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -46,14 +89,26 @@
                 <a href="{{ route('pemantauan.index') }}" class="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline">Mulai catat sekarang &rarr;</a>
             @endif
         </div>
+    </div>
 
+    <div class="grid md:grid-cols-3 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Profil Singkat</h2>
+            <dl class="mt-4 space-y-2 text-sm">
+                <div class="flex justify-between"><dt class="text-slate-500">Nama</dt><dd class="font-semibold text-slate-900">{{ $user->name }}</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">Usia</dt><dd class="font-semibold text-slate-900">{{ $user->age !== null ? $user->age . ' tahun' : '-' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">Jenis Kelamin</dt><dd class="font-semibold text-slate-900">{{ $user->gender === 'L' ? 'Laki-laki' : ($user->gender === 'P' ? 'Perempuan' : '-') }}</dd></div>
+            </dl>
+            <a href="{{ route('profile.edit') }}" class="mt-4 inline-block text-xs font-semibold text-emerald-700 hover:underline">Edit Profil &rarr;</a>
+        </div>
+
+        <div class="md:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
             <div class="flex items-center justify-between">
                 <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tren Berat Badan (kg)</h2>
                 <a href="{{ route('pemantauan.index') }}" class="text-xs font-semibold text-emerald-700 hover:underline">Detail</a>
             </div>
             @if($chartMeasurements->isNotEmpty())
-                <div class="mt-3 h-32">
+                <div class="mt-3 h-36">
                     <canvas id="miniWeightChart"></canvas>
                 </div>
             @else
@@ -118,8 +173,32 @@
 @endsection
 
 @push('scripts')
-@if($chartMeasurements->isNotEmpty())
 <script>
+@if(($todaySummary['macro_pct']['carbohydrate'] + $todaySummary['macro_pct']['protein'] + $todaySummary['macro_pct']['fat']) > 0)
+    new Chart(document.getElementById('macroDonutChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Karbohidrat', 'Protein', 'Lemak'],
+            datasets: [{
+                data: [
+                    {{ $todaySummary['macro_pct']['carbohydrate'] }},
+                    {{ $todaySummary['macro_pct']['protein'] }},
+                    {{ $todaySummary['macro_pct']['fat'] }}
+                ],
+                backgroundColor: ['#f59e0b', '#059669', '#0ea5e9'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: { legend: { display: false } }
+        }
+    });
+@endif
+
+@if($chartMeasurements->isNotEmpty())
     new Chart(document.getElementById('miniWeightChart'), {
         type: 'line',
         data: {
@@ -144,6 +223,6 @@
             }
         }
     });
-</script>
 @endif
+</script>
 @endpush

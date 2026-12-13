@@ -48,6 +48,21 @@
             </div>
         </div>
 
+        <div class="grid grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Serat (g) <span class="text-slate-400">opsional</span></label>
+                <input type="number" step="0.01" min="0" name="fiber" value="{{ old('fiber', $food->fiber) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Gula (g) <span class="text-slate-400">opsional</span></label>
+                <input type="number" step="0.01" min="0" name="sugar" value="{{ old('sugar', $food->sugar) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Natrium (mg) <span class="text-slate-400">opsional</span></label>
+                <input type="number" step="0.01" min="0" name="sodium" value="{{ old('sodium', $food->sodium) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+        </div>
+
         <div class="flex gap-3 pt-2">
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 cursor-pointer">Simpan</button>
             <a href="{{ route('admin.makanan.index') }}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700">Batal</a>

@@ -21,6 +21,9 @@ class FoodRequest extends FormRequest
             'protein' => ['required', 'numeric', 'min:0', 'max:1000'],
             'carbohydrate' => ['required', 'numeric', 'min:0', 'max:1000'],
             'fat' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'fiber' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'sugar' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'sodium' => ['nullable', 'numeric', 'min:0', 'max:100000'],
         ];
     }
 }

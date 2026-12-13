@@ -22,7 +22,10 @@
                 <a href="{{ route('admin.artikel.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.artikel.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Artikel Gizi</a>
                 <a href="{{ route('admin.kategori-artikel.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.kategori-artikel.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Kategori Artikel</a>
                 <a href="{{ route('admin.makanan.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.makanan.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Data Makanan</a>
+                <a href="{{ route('admin.usulan-makanan.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.usulan-makanan.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Usulan Makanan</a>
+                <a href="{{ route('admin.makanan-impor.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.makanan-impor.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Impor CSV Makanan</a>
                 <a href="{{ route('admin.kategori-makanan.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.kategori-makanan.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Kategori Makanan</a>
+                <a href="{{ route('admin.olahraga.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.olahraga.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Data Olahraga (MET)</a>
                 <a href="{{ route('admin.pengguna.index') }}" class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.pengguna.*') ? 'bg-emerald-600 text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">Kelola Pengguna</a>
             </nav>
 
@@ -44,21 +47,7 @@
             </header>
 
             <main class="flex-1 p-6">
-                @if(session('success'))
-                    <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                        {{ session('success') }}
-                    </div>
-                @endif
-
-                @if($errors->any())
-                    <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                        <ul class="list-disc list-inside space-y-0.5">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
+                <x-flash-alerts class="mb-4" />
 
                 @yield('content')
             </main>

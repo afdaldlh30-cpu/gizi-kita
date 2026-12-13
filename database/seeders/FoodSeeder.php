@@ -5,57 +5,73 @@ namespace Database\Seeders;
 use App\Models\Food;
 use App\Models\FoodCategory;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class FoodSeeder extends Seeder
 {
     public function run(): void
     {
+        $path = database_path('data/panganku_foods.json');
+        $items = json_decode((string) file_get_contents($path), true);
+
+        if (! is_array($items) || count($items) === 0) {
+            return;
+        }
+
         $categories = [
-            'Karbohidrat',
-            'Protein Hewani',
-            'Protein Nabati',
-            'Sayuran',
-            'Buah-buahan',
+            'Serealia',
+            'Umbi',
+            'Kacang, Biji dan Bean',
+            'Sayur',
+            'Buah',
+            'Daging dan Unggas',
+            'Ikan, Kerang dan Udang',
+            'Telur',
+            'Susu',
+            'Lemak dan Minyak',
+            'Gula, Sirup dan Konfeksio',
+            'Bumbu',
+            'Minuman',
+            'Suplemen',
         ];
 
-        $categoryMap = [];
-        foreach ($categories as $name) {
-            $categoryMap[$name] = FoodCategory::updateOrCreate(
-                ['slug' => Str::slug($name)],
-                ['name' => $name]
-            );
-        }
+        DB::transaction(function () use ($categories, $items) {
+            Food::query()->delete();
+            FoodCategory::query()->delete();
 
-        $foods = [
-            ['category' => 'Karbohidrat', 'name' => 'Nasi Putih', 'calories' => 130, 'protein' => 2.7, 'carbohydrate' => 28.2, 'fat' => 0.3],
-            ['category' => 'Karbohidrat', 'name' => 'Nasi Merah', 'calories' => 111, 'protein' => 2.6, 'carbohydrate' => 23.0, 'fat' => 0.9],
-            ['category' => 'Karbohidrat', 'name' => 'Ubi Jalar Kukus', 'calories' => 86, 'protein' => 1.6, 'carbohydrate' => 20.1, 'fat' => 0.1],
-            ['category' => 'Karbohidrat', 'name' => 'Oatmeal Kering', 'calories' => 389, 'protein' => 16.9, 'carbohydrate' => 66.3, 'fat' => 6.9],
-            ['category' => 'Protein Hewani', 'name' => 'Dada Ayam Panggang (Tanpa Kulit)', 'calories' => 165, 'protein' => 31.0, 'carbohydrate' => 0.0, 'fat' => 3.6],
-            ['category' => 'Protein Hewani', 'name' => 'Telur Ayam Rebus', 'calories' => 155, 'protein' => 12.6, 'carbohydrate' => 1.1, 'fat' => 10.6],
-            ['category' => 'Protein Hewani', 'name' => 'Ikan Kembung', 'calories' => 167, 'protein' => 21.3, 'carbohydrate' => 0.0, 'fat' => 8.5],
-            ['category' => 'Protein Nabati', 'name' => 'Tempe Kedelai', 'calories' => 193, 'protein' => 19.0, 'carbohydrate' => 9.4, 'fat' => 10.8],
-            ['category' => 'Protein Nabati', 'name' => 'Tahu Putih', 'calories' => 76, 'protein' => 8.1, 'carbohydrate' => 1.9, 'fat' => 4.8],
-            ['category' => 'Sayuran', 'name' => 'Bayam Rebus', 'calories' => 23, 'protein' => 2.9, 'carbohydrate' => 3.6, 'fat' => 0.4],
-            ['category' => 'Sayuran', 'name' => 'Brokoli Kukus', 'calories' => 35, 'protein' => 2.4, 'carbohydrate' => 7.2, 'fat' => 0.4],
-            ['category' => 'Buah-buahan', 'name' => 'Pisang Ambon', 'calories' => 99, 'protein' => 1.2, 'carbohydrate' => 25.8, 'fat' => 0.2],
-            ['category' => 'Buah-buahan', 'name' => 'Pepaya', 'calories' => 43, 'protein' => 0.5, 'carbohydrate' => 10.8, 'fat' => 0.3],
-            ['category' => 'Buah-buahan', 'name' => 'Alpukat', 'calories' => 160, 'protein' => 2.0, 'carbohydrate' => 8.5, 'fat' => 14.7],
-        ];
+            $categoryMap = [];
+            foreach ($categories as $name) {
+                $categoryMap[$name] = FoodCategory::create([
+                    'name' => $name,
+                    'slug' => Str::slug($name),
+                ])->id;
+            }
 
-        foreach ($foods as $food) {
-            Food::updateOrCreate(
-                ['name' => $food['name']],
-                [
-                    'category_id' => $categoryMap[$food['category']]->id,
+            $now = now();
+            $rows = [];
+            foreach ($items as $item) {
+                $categoryId = $categoryMap[$item['category']] ?? null;
+                if (! $categoryId) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'category_id' => $categoryId,
+                    'name' => Str::limit(trim((string) $item['name']), 150, ''),
                     'serving_size_g' => 100,
-                    'calories' => $food['calories'],
-                    'protein' => $food['protein'],
-                    'carbohydrate' => $food['carbohydrate'],
-                    'fat' => $food['fat'],
-                ]
-            );
-        }
+                    'calories' => (float) ($item['calories'] ?? 0),
+                    'protein' => (float) ($item['protein'] ?? 0),
+                    'carbohydrate' => (float) ($item['carbohydrate'] ?? 0),
+                    'fat' => (float) ($item['fat'] ?? 0),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            foreach (array_chunk($rows, 500) as $chunk) {
+                Food::insert($chunk);
+            }
+        });
     }
 }

@@ -36,6 +36,38 @@
                 </div>
             </div>
 
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tinggi Badan (cm)</label>
+                    <input type="number" step="0.1" min="100" max="250" name="height_cm" value="{{ old('height_cm', $user->profile?->height_cm) }}" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Berat Badan (kg)</label>
+                    <input type="number" step="0.1" min="20" max="300" name="weight_kg" value="{{ old('weight_kg', $user->profile?->weight_kg) }}" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tingkat Aktivitas</label>
+                    <select name="activity_level" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                        <option value="">-- Pilih Aktivitas --</option>
+                        @foreach(\App\Services\NutritionService::ACTIVITY_LABELS as $key => $label)
+                            <option value="{{ $key }}" @selected(old('activity_level', $user->activity_level) === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Tujuan</label>
+                    <select name="goal" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
+                        <option value="">-- Pilih Tujuan --</option>
+                        @foreach(\App\Services\NutritionService::GOAL_LABELS as $key => $label)
+                            <option value="{{ $key }}" @selected(old('goal', $user->goal) === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
             <div class="pt-4 border-t border-slate-100 grid sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">Kata Sandi Baru (opsional)</label>
@@ -52,6 +84,20 @@
                     Simpan Perubahan
                 </button>
             </div>
+        </form>
+    </div>
+
+    <div class="mt-6 bg-white rounded-2xl border border-rose-200 p-6 sm:p-8 shadow-sm">
+        <h2 class="text-lg font-bold text-rose-700">Hapus Akun &amp; Data Pribadi</h2>
+        <p class="mt-1 text-sm text-slate-600">Sesuai perlindungan data pribadi, Anda dapat menghapus akun beserta seluruh riwayat pengukuran, food diary, target, olahraga, dan resep secara permanen.</p>
+
+        <form method="POST" action="{{ route('profile.destroy') }}" class="mt-4 flex flex-col sm:flex-row gap-3" onsubmit="return confirm('Yakin ingin menghapus akun dan seluruh data pribadi Anda secara permanen?')">
+            @csrf
+            @method('DELETE')
+            <input type="password" name="delete_password" required placeholder="Masukkan kata sandi untuk konfirmasi" class="flex-1 rounded-xl border border-rose-300 px-3.5 py-2 text-sm">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 cursor-pointer">
+                Hapus Akun Permanen
+            </button>
         </form>
     </div>
 </div>

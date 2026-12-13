@@ -4,11 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\ArticleCategory;
+use App\Models\Exercise;
+use App\Models\ExerciseLog;
+use App\Models\Food;
+use App\Models\FoodCategory;
+use App\Models\FoodLog;
 use App\Models\Measurement;
+use App\Models\Recipe;
 use App\Models\User;
 use App\Services\BmiService;
+use App\Services\NutritionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class GiziKitaTest extends TestCase
@@ -31,7 +39,8 @@ class GiziKitaTest extends TestCase
 
         $this->get('/')->assertOk()->assertSee('Gizi-Kita');
         $this->get('/artikel')->assertOk()->assertSee('Isi Piringku');
-        $this->get('/makanan')->assertOk()->assertSee('Nasi Putih');
+        $this->get('/makanan')->assertOk()->assertSee('Serealia');
+        $this->get('/makanan?q=Nasi')->assertOk()->assertSee('Nasi');
         $this->get('/kalkulator-imt')->assertOk()->assertSee('bukan diagnosis medis');
     }
 
@@ -134,5 +143,334 @@ class GiziKitaTest extends TestCase
             'title' => 'Artikel Aman',
             'content' => '<p>Halo</p>alert("xss")',
         ]);
+    }
+
+    public function test_admin_and_user_can_login_with_name_or_email(): void
+    {
+        $admin = Admin::create([
+            'name' => 'admin_utama',
+            'email' => 'admin_utama@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $user = User::factory()->create([
+            'name' => 'budi_user',
+            'email' => 'budi_user@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $this->post('/admin/login', [
+            'login' => 'admin_utama',
+            'password' => 'secret123',
+        ])->assertRedirect('/admin/dashboard');
+        $this->assertAuthenticatedAs($admin, 'admin');
+        $this->post('/admin/logout');
+
+        $this->post('/login', [
+            'login' => 'budi_user',
+            'password' => 'secret123',
+        ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
+    public function test_authenticated_admin_visiting_admin_login_redirects_to_admin_dashboard(): void
+    {
+        $admin = Admin::create([
+            'name' => 'admin_redirect',
+            'email' => 'admin_redirect@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->get('/admin/login')
+            ->assertRedirect('/admin/dashboard');
+    }
+
+    public function test_admin_login_ignores_non_admin_intended_url(): void
+    {
+        $admin = Admin::create([
+            'name' => 'admin_intended',
+            'email' => 'admin_intended@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $this->withSession(['url.intended' => 'http://localhost:8000/dashboard'])
+            ->post('/admin/login', [
+                'login' => 'admin_intended',
+                'password' => 'secret123',
+            ])
+            ->assertRedirect('/admin/dashboard');
+    }
+
+    public function test_nutrition_service_and_calorie_target_rules(): void
+    {
+        $bmr = NutritionService::bmr(70, 170, 25, 'L');
+        $this->assertSame(1643.0, $bmr);
+        $this->assertSame(2259.0, NutritionService::tdee($bmr, 'light'));
+
+        $teen = User::factory()->create();
+        $teen->profile()->update(['birth_date' => now()->subYears(15)->toDateString()]);
+
+        $this->actingAs($teen, 'web')
+            ->put('/target-kalori', [
+                'mode' => 'auto',
+                'weight_kg' => 55,
+                'height_cm' => 165,
+                'activity_level' => 'light',
+                'goal' => 'maintain',
+            ])
+            ->assertSessionHasErrors('target');
+
+        $adult = User::factory()->create();
+        $this->actingAs($adult, 'web')
+            ->put('/target-kalori', [
+                'mode' => 'auto',
+                'weight_kg' => 70,
+                'height_cm' => 170,
+                'activity_level' => 'moderate',
+                'goal' => 'lose',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('nutrition_targets', ['user_id' => $adult->id, 'is_manual' => false]);
+    }
+
+    public function test_food_diary_snapshot_policy_and_search_isolation(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $cat = FoodCategory::create(['name' => 'Serealia', 'slug' => 'serealia']);
+
+        $publicFood = Food::create([
+            'category_id' => $cat->id,
+            'status' => 'approved',
+            'name' => 'Nasi Putih Uji',
+            'serving_size_g' => 100,
+            'calories' => 130,
+            'protein' => 2.7,
+            'carbohydrate' => 28.2,
+            'fat' => 0.3,
+        ]);
+
+        $privateOtherFood = Food::create([
+            'category_id' => $cat->id,
+            'user_id' => $other->id,
+            'status' => 'pending',
+            'name' => 'Nasi Rahasia Lain',
+            'serving_size_g' => 100,
+            'calories' => 200,
+            'protein' => 5,
+            'carbohydrate' => 40,
+            'fat' => 2,
+        ]);
+
+        // Search must return approved public food, never another user's private food
+        $this->actingAs($owner, 'web')
+            ->getJson('/api/makanan/cari?q=Nasi')
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Nasi Putih Uji'])
+            ->assertJsonMissing(['name' => 'Nasi Rahasia Lain']);
+
+        // Generic comma-form names ("Ayam goreng, bagian dada") should rank before longer brand variants
+        Food::create([
+            'category_id' => $cat->id,
+            'status' => 'approved',
+            'name' => 'Ayam goreng Kentucky, bagian dada, crispy',
+            'serving_size_g' => 100,
+            'calories' => 298,
+            'protein' => 25,
+            'carbohydrate' => 10,
+            'fat' => 17,
+        ]);
+        Food::create([
+            'category_id' => $cat->id,
+            'status' => 'approved',
+            'name' => 'Ayam goreng, bagian dada',
+            'serving_size_g' => 100,
+            'calories' => 260,
+            'protein' => 27,
+            'carbohydrate' => 2.5,
+            'fat' => 15,
+        ]);
+
+        $searchResults = $this->actingAs($owner, 'web')
+            ->getJson('/api/makanan/cari?q=ayam%20goreng')
+            ->assertOk()
+            ->json();
+        $this->assertSame('Ayam goreng, bagian dada', $searchResults[0]['name']);
+
+        // Log 200g -> snapshot 260 kcal
+        $this->actingAs($owner, 'web')
+            ->post('/diary', [
+                'food_id' => $publicFood->id,
+                'logged_at' => now()->toDateString(),
+                'meal_type' => 'lunch',
+                'quantity_g' => 200,
+            ])
+            ->assertRedirect();
+
+        $log = FoodLog::where('user_id', $owner->id)->firstOrFail();
+        $this->assertSame(260.0, (float) $log->calories);
+
+        // Changing food calories later must NOT alter saved snapshot
+        $publicFood->update(['calories' => 999]);
+        $this->assertSame(260.0, (float) $log->fresh()->calories);
+
+        // Other user cannot update or delete owner's food log
+        $this->actingAs($other, 'web')
+            ->put("/diary/{$log->id}", ['meal_type' => 'dinner', 'quantity_g' => 100])
+            ->assertForbidden();
+
+        $this->actingAs($other, 'web')
+            ->delete("/diary/{$log->id}")
+            ->assertForbidden();
+
+        // Render v2 user pages (with logged food + favorite) without Blade parse errors
+        $owner->favoriteFoods()->attach($publicFood->id);
+        $this->actingAs($owner, 'web')->get('/diary')->assertOk()->assertSee('Food Diary Harian');
+        $this->actingAs($owner, 'web')->get('/target-kalori')->assertOk()->assertSee('Target Kalori');
+        $this->actingAs($owner, 'web')->get('/dashboard')->assertOk()->assertSee('Kalori Hari Ini');
+        $this->actingAs($owner, 'web')->get('/profil')->assertOk()->assertSee('Pengaturan Profil');
+        $this->actingAs($owner, 'web')->get("/makanan/{$publicFood->id}")->assertOk()->assertSee($publicFood->name);
+    }
+
+    public function test_exercise_logging_and_policy_isolation(): void
+    {
+        $owner = User::factory()->create();
+        $owner->profile()->update(['weight_kg' => 60]);
+        $other = User::factory()->create();
+
+        $exercise = Exercise::create(['name' => 'Jogging Uji', 'met' => 8.0]);
+
+        $this->actingAs($owner, 'web')
+            ->post('/olahraga', [
+                'exercise_id' => $exercise->id,
+                'logged_at' => now()->toDateString(),
+                'duration_min' => 30,
+            ])
+            ->assertRedirect();
+
+        $log = ExerciseLog::where('user_id', $owner->id)->firstOrFail();
+        // 8.0 * 60 * 0.5 = 240 kcal
+        $this->assertSame(240.0, (float) $log->calories_burned);
+
+        $this->actingAs($owner, 'web')->get('/olahraga')->assertOk()->assertSee('Jogging Uji');
+
+        $this->actingAs($other, 'web')
+            ->delete("/olahraga/{$log->id}")
+            ->assertForbidden();
+    }
+
+    public function test_custom_food_suggestion_admin_approval_and_csv_import(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $admin = Admin::create([
+            'name' => 'Admin Fase 3',
+            'email' => 'admin_f3@test.local',
+            'password' => 'secret123',
+        ]);
+        $cat = FoodCategory::create(['name' => 'Sayur', 'slug' => 'sayur']);
+
+        // User creates and proposes a custom food
+        $this->actingAs($user, 'web')
+            ->post('/makanan-saya', [
+                'category_id' => $cat->id,
+                'name' => 'Sayur Lodeh Rumah',
+                'serving_size_g' => 100,
+                'calories' => 120,
+                'protein' => 4,
+                'carbohydrate' => 10,
+                'fat' => 7,
+                'propose_public' => 1,
+            ])
+            ->assertRedirect('/makanan-saya');
+
+        $food = Food::where('name', 'Sayur Lodeh Rumah')->firstOrFail();
+        $this->assertSame('pending', $food->status);
+        $this->assertSame($user->id, $food->user_id);
+
+        // Other user cannot edit it
+        $this->actingAs($other, 'web')->get("/makanan-saya/{$food->id}/edit")->assertForbidden();
+
+        // Admin approves suggestion -> becomes public (user_id = null, status = approved)
+        $this->actingAs($admin, 'admin')
+            ->put("/admin/usulan-makanan/{$food->id}/setujui")
+            ->assertRedirect();
+
+        $food->refresh();
+        $this->assertSame('approved', $food->status);
+        $this->assertNull($food->user_id);
+
+        // Admin CSV import
+        $csv = "name,category,calories,protein,carbohydrate,fat\nSup Jagung Uji,Sayur,85,3.2,14.5,1.8\n";
+        $file = UploadedFile::fake()->createWithContent('foods.csv', $csv);
+
+        $this->actingAs($admin, 'admin')
+            ->post('/admin/makanan-impor', ['csv_file' => $file])
+            ->assertRedirect('/admin/makanan');
+
+        $this->assertDatabaseHas('foods', ['name' => 'Sup Jagung Uji', 'status' => 'approved', 'user_id' => null]);
+    }
+
+    public function test_reports_recipes_and_account_deletion(): void
+    {
+        $owner = User::factory()->create(['password' => 'secret123']);
+        $other = User::factory()->create();
+        $cat = FoodCategory::create(['name' => 'Serealia', 'slug' => 'serealia']);
+
+        $food = Food::create([
+            'category_id' => $cat->id,
+            'status' => 'approved',
+            'name' => 'Beras Uji',
+            'serving_size_g' => 100,
+            'calories' => 360,
+            'protein' => 7,
+            'carbohydrate' => 80,
+            'fat' => 1,
+        ]);
+
+        // Create 2-serving recipe with 200g -> 720 total -> 360 kcal per serving
+        $this->actingAs($owner, 'web')
+            ->post('/resep', [
+                'name' => 'Nasi Tim Uji',
+                'servings' => 2,
+                'items' => [
+                    ['food_id' => $food->id, 'quantity_g' => 200],
+                ],
+            ])
+            ->assertRedirect();
+
+        $recipe = Recipe::where('user_id', $owner->id)->firstOrFail();
+        $this->assertSame(360.0, $recipe->perServingNutrition()['calories']);
+
+        // Other user cannot view recipe
+        $this->actingAs($other, 'web')->get("/resep/{$recipe->id}")->assertForbidden();
+
+        // Add 1 serving to diary -> 360 kcal logged
+        $this->actingAs($owner, 'web')
+            ->post("/resep/{$recipe->id}/ke-diary", [
+                'logged_at' => now()->toDateString(),
+                'meal_type' => 'breakfast',
+                'portions' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('food_logs', [
+            'user_id' => $owner->id,
+            'food_id' => $food->id,
+            'calories' => 360,
+        ]);
+
+        // Reports page and CSV export
+        $this->actingAs($owner, 'web')->get('/laporan?periode=minggu')->assertOk()->assertSee('Laporan & Analisis Gizi');
+        $this->actingAs($owner, 'web')->get('/laporan/ekspor?periode=minggu')->assertOk();
+
+        // Account deletion
+        $this->actingAs($owner, 'web')
+            ->delete('/profil', ['delete_password' => 'secret123'])
+            ->assertRedirect('/');
+
+        $this->assertDatabaseMissing('users', ['id' => $owner->id]);
     }
 }

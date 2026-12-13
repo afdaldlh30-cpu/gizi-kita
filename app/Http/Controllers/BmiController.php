@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\BmiCalculateRequest;
+use App\Models\User;
 use App\Services\BmiService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -21,6 +22,7 @@ class BmiController extends Controller
 
     public function calculate(BmiCalculateRequest $request): View
     {
+        /** @var User|null $user */
         $user = Auth::guard('web')->user();
         $weight = (float) $request->validated('weight_kg');
         $height = (float) $request->validated('height_cm');

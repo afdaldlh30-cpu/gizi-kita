@@ -12,6 +12,8 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             ArticleSeeder::class,
             FoodSeeder::class,
+            CommonFoodSeeder::class,
+            ExerciseSeeder::class,
             UserSeeder::class,
         ]);
     }

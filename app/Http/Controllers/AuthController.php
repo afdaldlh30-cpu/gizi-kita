@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\AuthenticatesWithLoginField;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    use AuthenticatesWithLoginField;
+
     public function showLogin(): View
     {
         return view('auth.login');
@@ -21,36 +22,15 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $throttleKey = 'user-login:'.Str::lower($credentials['email']).'|'.$request->ip();
-
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-
-            return back()->withErrors([
-                'email' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik.",
-            ])->onlyInput('email');
-        }
-
-        $user = User::where('email', $credentials['email'])->first();
-
-        if ($user && hash_equals((string) $user->password, (string) $credentials['password'])) {
-            Auth::guard('web')->login($user, $request->boolean('remember'));
-            RateLimiter::clear($throttleKey);
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('dashboard'));
-        }
-
-        RateLimiter::hit($throttleKey, 60);
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi tidak sesuai.',
-        ])->onlyInput('email');
+        return $this->attemptLoginWithField(
+            request: $request,
+            guard: 'web',
+            modelClass: User::class,
+            throttlePrefix: 'user-login',
+            redirectRoute: 'dashboard',
+            tooManyMessage: 'Terlalu banyak percobaan login. Silakan coba lagi dalam :seconds detik.',
+            invalidMessage: 'Nama/email atau kata sandi tidak sesuai.',
+        );
     }
 
     public function showRegister(): View

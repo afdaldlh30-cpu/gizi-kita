@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\NutritionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,13 +14,16 @@ class ProfileController extends Controller
 {
     public function edit(): View
     {
-        $user = Auth::guard('web')->user()->load('profile');
+        /** @var User $user */
+        $user = Auth::guard('web')->user();
+        $user->load('profile');
 
         return view('user.profile', compact('user'));
     }
 
     public function update(Request $request): RedirectResponse
     {
+        /** @var User $user */
         $user = Auth::guard('web')->user();
 
         $data = $request->validate([
@@ -26,6 +31,10 @@ class ProfileController extends Controller
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
             'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', Rule::in(['L', 'P'])],
+            'height_cm' => ['nullable', 'numeric', 'min:100', 'max:250'],
+            'weight_kg' => ['nullable', 'numeric', 'min:20', 'max:300'],
+            'activity_level' => ['nullable', Rule::in(array_keys(NutritionService::ACTIVITY_LABELS))],
+            'goal' => ['nullable', Rule::in(array_keys(NutritionService::GOAL_LABELS))],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -44,9 +53,37 @@ class ProfileController extends Controller
             [
                 'birth_date' => $data['birth_date'],
                 'gender' => $data['gender'],
+                'height_cm' => $data['height_cm'] ?? $user->profile?->height_cm,
+                'weight_kg' => $data['weight_kg'] ?? $user->profile?->weight_kg,
+                'activity_level' => $data['activity_level'] ?? $user->profile?->activity_level,
+                'goal' => $data['goal'] ?? $user->profile?->goal,
             ]
         );
 
         return back()->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::guard('web')->user();
+
+        $request->validate([
+            'delete_password' => ['required', 'string'],
+        ]);
+
+        if (! hash_equals((string) $user->password, (string) $request->input('delete_password'))) {
+            return back()->withErrors([
+                'delete_password' => 'Kata sandi konfirmasi tidak sesuai.',
+            ]);
+        }
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        $user->delete();
+
+        return redirect()->route('home')->with('success', 'Akun dan seluruh data pribadi Anda telah dihapus permanen.');
     }
 }

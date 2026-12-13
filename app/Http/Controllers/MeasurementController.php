@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\MeasurementRequest;
 use App\Models\Measurement;
+use App\Models\User;
 use App\Services\BmiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,7 @@ class MeasurementController extends Controller
 {
     public function index(): View
     {
+        /** @var User $user */
         $user = Auth::guard('web')->user();
 
         $measurements = $user->measurements()
@@ -36,44 +38,45 @@ class MeasurementController extends Controller
 
     public function store(MeasurementRequest $request): RedirectResponse
     {
+        /** @var User $user */
         $user = Auth::guard('web')->user();
-        $data = $request->validated();
+        $user->load('profile');
 
-        $bmi = BmiService::calculate((float) $data['weight_kg'], (float) $data['height_cm']);
-        $category = $user->isAdult() ? BmiService::category($bmi) : 'Anak/Remaja (<18 th)';
-
-        $user->measurements()->create([
-            'weight_kg' => $data['weight_kg'],
-            'height_cm' => $data['height_cm'],
-            'bmi' => $bmi,
-            'bmi_category' => $category,
-            'measured_at' => $data['measured_at'],
-            'note' => $data['note'] ?? null,
-        ]);
+        $user->measurements()->create($this->measurementPayload($request, $user));
 
         return redirect()->route('pemantauan.index')->with('success', 'Data pengukuran berhasil disimpan.');
     }
 
     public function update(MeasurementRequest $request, Measurement $pemantauan): RedirectResponse
     {
-        Gate::forUser(Auth::guard('web')->user())->authorize('update', $pemantauan);
-
+        /** @var User $user */
         $user = Auth::guard('web')->user();
+        $user->load('profile');
+        Gate::forUser($user)->authorize('update', $pemantauan);
+
+        $pemantauan->update($this->measurementPayload($request, $user));
+
+        return redirect()->route('pemantauan.index')->with('success', 'Data pengukuran berhasil diperbarui.');
+    }
+
+    /**
+     * Build a validated measurement payload with calculated BMI and category.
+     *
+     * @return array<string, mixed>
+     */
+    private function measurementPayload(MeasurementRequest $request, User $user): array
+    {
         $data = $request->validated();
-
         $bmi = BmiService::calculate((float) $data['weight_kg'], (float) $data['height_cm']);
-        $category = $user->isAdult() ? BmiService::category($bmi) : 'Anak/Remaja (<18 th)';
 
-        $pemantauan->update([
+        return [
             'weight_kg' => $data['weight_kg'],
             'height_cm' => $data['height_cm'],
             'bmi' => $bmi,
-            'bmi_category' => $category,
+            'bmi_category' => $user->isAdult() ? BmiService::category($bmi) : 'Anak/Remaja (<18 th)',
             'measured_at' => $data['measured_at'],
             'note' => $data['note'] ?? null,
-        ]);
-
-        return redirect()->route('pemantauan.index')->with('success', 'Data pengukuran berhasil diperbarui.');
+        ];
     }
 
     public function destroy(Measurement $pemantauan): RedirectResponse

@@ -9,7 +9,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div class="text-xs font-semibold uppercase text-slate-500">Total Pengguna</div>
             <div class="mt-2 text-3xl font-extrabold text-slate-900">{{ $stats['users'] }}</div>
-            <div class="mt-1 text-xs text-emerald-700">{{ $stats['active_users'] }} aktif</div>
+            <div class="mt-1 text-xs text-emerald-700">{{ $stats['active_users'] }} terverifikasi</div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div class="text-xs font-semibold uppercase text-slate-500">Total Artikel</div>

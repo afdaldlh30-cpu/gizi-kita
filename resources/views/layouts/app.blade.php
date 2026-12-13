@@ -24,6 +24,12 @@
                     <a href="{{ route('bmi.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('bmi.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Kalkulator IMT</a>
                     @auth('web')
                         <a href="{{ route('dashboard') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('dashboard') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Dashboard</a>
+                        <a href="{{ route('diary.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('diary.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Diary</a>
+                        <a href="{{ route('exercise.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('exercise.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Olahraga</a>
+                        <a href="{{ route('my-foods.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('my-foods.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Makanan Saya</a>
+                        <a href="{{ route('recipes.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('recipes.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Resep</a>
+                        <a href="{{ route('targets.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('targets.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Target Kalori</a>
+                        <a href="{{ route('reports.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('reports.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Laporan</a>
                         <a href="{{ route('pemantauan.index') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('pemantauan.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Pemantauan</a>
                         <a href="{{ route('profile.edit') }}" class="px-3 py-2 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100' }}">Profil</a>
                     @endauth
@@ -59,6 +65,12 @@
             <a href="{{ route('bmi.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Kalkulator IMT</a>
             @auth('web')
                 <a href="{{ route('dashboard') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Dashboard</a>
+                <a href="{{ route('diary.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Diary</a>
+                <a href="{{ route('exercise.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Olahraga</a>
+                <a href="{{ route('my-foods.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Makanan Saya</a>
+                <a href="{{ route('recipes.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Resep</a>
+                <a href="{{ route('targets.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Target Kalori</a>
+                <a href="{{ route('reports.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Laporan</a>
                 <a href="{{ route('pemantauan.index') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Pemantauan</a>
                 <a href="{{ route('profile.edit') }}" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Profil</a>
                 <form method="POST" action="{{ route('logout') }}" class="pt-2 border-t border-slate-100">
@@ -75,25 +87,7 @@
     </header>
 
     <main class="flex-1">
-        @if(session('success'))
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {{ session('success') }}
-                </div>
-            </div>
-        @endif
-
-        @if($errors->any())
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-                <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                    <ul class="list-disc list-inside space-y-0.5">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
-        @endif
+        <x-flash-alerts class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4" />
 
         @yield('content')
     </main>

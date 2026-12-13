@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\Admin;
 use App\Models\Article;
 use App\Models\ArticleCategory;
-use App\Models\Admin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 

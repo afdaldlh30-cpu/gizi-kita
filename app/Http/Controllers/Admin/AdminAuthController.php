@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\AuthenticatesWithLoginField;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AdminAuthController extends Controller
 {
+    use AuthenticatesWithLoginField;
+
     public function showLogin(): View
     {
         return view('admin.auth.login');
@@ -20,36 +21,15 @@ class AdminAuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $throttleKey = 'admin-login:'.Str::lower($credentials['email']).'|'.$request->ip();
-
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-
-            return back()->withErrors([
-                'email' => "Terlalu banyak percobaan login admin. Silakan coba lagi dalam {$seconds} detik.",
-            ])->onlyInput('email');
-        }
-
-        $admin = Admin::where('email', $credentials['email'])->first();
-
-        if ($admin && hash_equals((string) $admin->password, (string) $credentials['password'])) {
-            Auth::guard('admin')->login($admin, $request->boolean('remember'));
-            RateLimiter::clear($throttleKey);
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('admin.dashboard'));
-        }
-
-        RateLimiter::hit($throttleKey, 60);
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi admin tidak sesuai.',
-        ])->onlyInput('email');
+        return $this->attemptLoginWithField(
+            request: $request,
+            guard: 'admin',
+            modelClass: Admin::class,
+            throttlePrefix: 'admin-login',
+            redirectRoute: 'admin.dashboard',
+            tooManyMessage: 'Terlalu banyak percobaan login admin. Silakan coba lagi dalam :seconds detik.',
+            invalidMessage: 'Nama/email atau kata sandi admin tidak sesuai.',
+        );
     }
 
     public function logout(Request $request): RedirectResponse

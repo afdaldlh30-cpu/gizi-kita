@@ -28,28 +28,14 @@ class ArticleController extends Controller
     {
         $categories = ArticleCategory::orderBy('name')->get();
 
-        return view('admin.articles.form', ['article' => new Article(), 'categories' => $categories]);
+        return view('admin.articles.form', ['article' => new Article, 'categories' => $categories]);
     }
 
     public function store(ArticleRequest $request): RedirectResponse
     {
-        $data = $request->validated();
-        $isPublished = $request->boolean('is_published');
-
-        $thumbnailPath = $request->hasFile('thumbnail')
-            ? $request->file('thumbnail')->store('articles', 'public')
-            : null;
-
         Article::create([
             'admin_id' => Auth::guard('admin')->id(),
-            'category_id' => $data['category_id'],
-            'title' => $data['title'],
-            'slug' => $this->uniqueSlug($data['title']),
-            'excerpt' => $data['excerpt'],
-            'content' => HtmlSanitizer::clean($data['content']),
-            'thumbnail' => $thumbnailPath,
-            'is_published' => $isPublished,
-            'published_at' => $isPublished ? now() : null,
+            ...$this->articlePayload($request),
         ]);
 
         return redirect()->route('admin.artikel.index')->with('success', 'Artikel berhasil ditambahkan.');
@@ -64,10 +50,22 @@ class ArticleController extends Controller
 
     public function update(ArticleRequest $request, Article $artikel): RedirectResponse
     {
+        $artikel->update($this->articlePayload($request, $artikel));
+
+        return redirect()->route('admin.artikel.index')->with('success', 'Artikel berhasil diperbarui.');
+    }
+
+    /**
+     * Build a sanitized article payload and handle thumbnail replacement.
+     *
+     * @return array<string, mixed>
+     */
+    private function articlePayload(ArticleRequest $request, ?Article $existing = null): array
+    {
         $data = $request->validated();
         $isPublished = $request->boolean('is_published');
+        $thumbnailPath = $existing?->thumbnail;
 
-        $thumbnailPath = $artikel->thumbnail;
         if ($request->hasFile('thumbnail')) {
             if ($thumbnailPath) {
                 Storage::disk('public')->delete($thumbnailPath);
@@ -75,18 +73,16 @@ class ArticleController extends Controller
             $thumbnailPath = $request->file('thumbnail')->store('articles', 'public');
         }
 
-        $artikel->update([
+        return [
             'category_id' => $data['category_id'],
             'title' => $data['title'],
-            'slug' => $this->uniqueSlug($data['title'], $artikel->id),
+            'slug' => $this->uniqueSlug($data['title'], $existing?->id),
             'excerpt' => $data['excerpt'],
             'content' => HtmlSanitizer::clean($data['content']),
             'thumbnail' => $thumbnailPath,
             'is_published' => $isPublished,
-            'published_at' => $isPublished ? ($artikel->published_at ?? now()) : null,
-        ]);
-
-        return redirect()->route('admin.artikel.index')->with('success', 'Artikel berhasil diperbarui.');
+            'published_at' => $isPublished ? ($existing?->published_at ?? now()) : null,
+        ];
     }
 
     public function destroy(Article $artikel): RedirectResponse

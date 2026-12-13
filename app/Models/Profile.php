@@ -14,6 +14,8 @@ class Profile extends Model
         'gender',
         'height_cm',
         'weight_kg',
+        'activity_level',
+        'goal',
         'photo',
     ];
 

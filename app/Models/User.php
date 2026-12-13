@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -41,6 +42,46 @@ class User extends Authenticatable
     public function measurements(): HasMany
     {
         return $this->hasMany(Measurement::class);
+    }
+
+    public function nutritionTarget(): HasOne
+    {
+        return $this->hasOne(NutritionTarget::class);
+    }
+
+    public function foodLogs(): HasMany
+    {
+        return $this->hasMany(FoodLog::class);
+    }
+
+    public function exerciseLogs(): HasMany
+    {
+        return $this->hasMany(ExerciseLog::class);
+    }
+
+    public function customFoods(): HasMany
+    {
+        return $this->hasMany(Food::class);
+    }
+
+    public function recipes(): HasMany
+    {
+        return $this->hasMany(Recipe::class);
+    }
+
+    public function favoriteFoods(): BelongsToMany
+    {
+        return $this->belongsToMany(Food::class, 'favorite_foods')->withTimestamps();
+    }
+
+    public function getActivityLevelAttribute(): ?string
+    {
+        return $this->profile?->activity_level;
+    }
+
+    public function getGoalAttribute(): ?string
+    {
+        return $this->profile?->goal;
     }
 
     public function getBirthDateAttribute(): ?Carbon

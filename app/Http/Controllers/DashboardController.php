@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Models\User;
 use App\Services\BmiService;
+use App\Services\DailySummaryService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -11,7 +13,9 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        /** @var User $user */
         $user = Auth::guard('web')->user();
+        $user->load(['profile', 'nutritionTarget']);
 
         $recentMeasurements = $user->measurements()
             ->orderByDesc('measured_at')
@@ -35,13 +39,18 @@ class DashboardController extends Controller
             ->take(3)
             ->get();
 
+        $todaySummary = DailySummaryService::forDate($user, today());
+        $streak = DailySummaryService::streak($user);
+
         return view('user.dashboard', compact(
             'user',
             'recentMeasurements',
             'latestMeasurement',
             'latestBmiMeta',
             'chartMeasurements',
-            'latestArticles'
+            'latestArticles',
+            'todaySummary',
+            'streak'
         ));
     }
 }
