@@ -26,21 +26,29 @@ class NutritionTargetController extends Controller
         $gender = $user->gender;
         $activity = $profile?->activity_level ?? 'light';
         $goal = $profile?->goal ?? 'maintain';
+        $pace = $profile?->goal_pace ?? 'moderate';
+        $targetWeightKg = $profile?->target_weight_kg !== null ? (float) $profile->target_weight_kg : null;
 
         $calculated = null;
         if ($user->isAdult() && $weightKg > 0 && $heightCm > 0 && $age !== null && $gender !== null) {
             $bmr = NutritionService::bmr($weightKg, $heightCm, $age, $gender);
             $tdee = NutritionService::tdee($bmr, $activity);
-            $calories = NutritionService::targetCalories($tdee, $goal);
-            $macros = NutritionService::macros($calories);
+            $adjustment = NutritionService::adjustmentFor($goal, $pace);
+            $calories = NutritionService::targetCalories($tdee, $goal, $pace);
+            $ratio = NutritionService::macroRatioForGoal($goal);
+            $macros = NutritionService::macros($calories, $ratio);
+            $estimatedWeeks = NutritionService::estimatedWeeksToGoal($weightKg, $targetWeightKg, $adjustment);
 
             $calculated = [
                 'bmr' => $bmr,
                 'tdee' => $tdee,
+                'adjustment' => $adjustment,
                 'calories' => $calories,
+                'ratio' => $ratio,
                 'macros' => $macros,
                 'weight_kg' => $weightKg,
                 'height_cm' => $heightCm,
+                'estimated_weeks' => $estimatedWeeks,
                 'below_safe' => NutritionService::isBelowSafeMinimum($calories, $gender),
                 'safe_min' => NutritionService::safeMinimum($gender),
             ];
@@ -52,6 +60,8 @@ class NutritionTargetController extends Controller
             'calculated' => $calculated,
             'activity' => $activity,
             'goal' => $goal,
+            'pace' => $pace,
+            'targetWeightKg' => $targetWeightKg,
             'weightKg' => $weightKg,
             'heightCm' => $heightCm,
             'disclaimer' => NutritionService::DISCLAIMER,
@@ -78,11 +88,13 @@ class NutritionTargetController extends Controller
                 'protein_g' => ['required', 'integer', 'min:10', 'max:500'],
                 'carbohydrate_g' => ['required', 'integer', 'min:10', 'max:900'],
                 'fat_g' => ['required', 'integer', 'min:10', 'max:300'],
+                'goal' => ['nullable', Rule::in(array_keys(NutritionService::GOAL_LABELS))],
             ]);
 
             $user->nutritionTarget()->updateOrCreate(
                 ['user_id' => $user->id],
                 [
+                    'goal' => $data['goal'] ?? $user->goal ?? 'maintain',
                     'calories' => $data['calories'],
                     'protein_g' => $data['protein_g'],
                     'carbohydrate_g' => $data['carbohydrate_g'],
@@ -108,7 +120,11 @@ class NutritionTargetController extends Controller
             'height_cm' => ['required', 'numeric', 'min:100', 'max:250'],
             'activity_level' => ['required', Rule::in(array_keys(NutritionService::ACTIVITY_LABELS))],
             'goal' => ['required', Rule::in(array_keys(NutritionService::GOAL_LABELS))],
+            'goal_pace' => ['nullable', Rule::in(array_keys(NutritionService::PACE_LABELS))],
+            'target_weight_kg' => ['nullable', 'numeric', 'min:25', 'max:300'],
         ]);
+
+        $pace = $data['goal_pace'] ?? 'moderate';
 
         $user->profile()->updateOrCreate(
             ['user_id' => $user->id],
@@ -117,18 +133,24 @@ class NutritionTargetController extends Controller
                 'height_cm' => $data['height_cm'],
                 'activity_level' => $data['activity_level'],
                 'goal' => $data['goal'],
+                'goal_pace' => $pace,
+                'target_weight_kg' => $data['target_weight_kg'] ?? null,
             ]
         );
 
         $gender = $user->gender ?? 'P';
         $bmr = NutritionService::bmr((float) $data['weight_kg'], (float) $data['height_cm'], (int) $user->age, $gender);
         $tdee = NutritionService::tdee($bmr, $data['activity_level']);
-        $calories = NutritionService::targetCalories($tdee, $data['goal']);
-        $macros = NutritionService::macros($calories);
+        $adjustment = NutritionService::adjustmentFor($data['goal'], $pace);
+        $calories = NutritionService::targetCalories($tdee, $data['goal'], $pace);
+        $macros = NutritionService::macros($calories, NutritionService::macroRatioForGoal($data['goal']));
 
         $user->nutritionTarget()->updateOrCreate(
             ['user_id' => $user->id],
             [
+                'tdee_kcal' => (int) $tdee,
+                'goal' => $data['goal'],
+                'calorie_adjustment' => $adjustment,
                 'calories' => $calories,
                 'protein_g' => $macros['protein_g'],
                 'carbohydrate_g' => $macros['carbohydrate_g'],
@@ -137,6 +159,12 @@ class NutritionTargetController extends Controller
             ]
         );
 
-        return back()->with('success', 'Target kalori & makronutrisi berhasil dihitung dan disimpan.');
+        $redirect = back()->with('success', 'Target kalori & makronutrisi berhasil dihitung dan disimpan.');
+        if (NutritionService::isBelowSafeMinimum($calories, $gender)) {
+            $min = NutritionService::safeMinimum($gender);
+            $redirect->with('warning', "Perhatian: Hasil defisit berada di bawah batas aman umum ({$min} kkal). Pertimbangkan intensitas yang lebih ringan atau konsultasikan dengan ahli gizi.");
+        }
+
+        return $redirect;
     }
 }

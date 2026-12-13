@@ -49,7 +49,11 @@ class DailySummaryService
         $target = $user->nutritionTarget;
         $targetCal = $target?->calories ?? 2000;
         $burnedCal = (int) round((float) $user->exerciseLogs()->whereDate('logged_at', $dateStr)->sum('calories_burned'));
-        $remaining = $targetCal - (int) $consumed['calories'] + $burnedCal;
+        $netCalories = (int) $consumed['calories'] - $burnedCal;
+        $remaining = $targetCal - $netCalories;
+        $goal = $target?->goal ?? $user->goal;
+        $tdeeCalories = $target?->tdee_kcal;
+        $goalStatus = NutritionService::goalStatus($goal, $netCalories, $targetCal, $tdeeCalories);
 
         $macroKcal = ($consumed['carbohydrate'] * 4) + ($consumed['protein'] * 4) + ($consumed['fat'] * 9);
         $macroPct = $macroKcal > 0 ? [
@@ -64,6 +68,10 @@ class DailySummaryService
             'by_meal' => $byMeal,
             'consumed' => $consumed,
             'burned_calories' => $burnedCal,
+            'net_calories' => $netCalories,
+            'tdee_calories' => $tdeeCalories,
+            'goal' => $goal,
+            'goal_status' => $goalStatus,
             'target' => $target,
             'target_calories' => $targetCal,
             'remaining_calories' => $remaining,

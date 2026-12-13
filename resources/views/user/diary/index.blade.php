@@ -37,6 +37,17 @@
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $summary['goal_status']['badge_class'] }}">
+                    {{ $summary['goal_status']['label'] }}
+                </span>
+                <span class="text-xs text-slate-600">{{ $summary['goal_status']['detail'] }}</span>
+            </div>
+            @if($summary['tdee_calories'])
+                <span class="text-xs text-slate-500">TDEE: <strong>{{ number_format($summary['tdee_calories']) }} kkal</strong> &bull; Bersih: <strong>{{ number_format($summary['net_calories']) }} kkal</strong></span>
+            @endif
+        </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
             <div>
                 <div class="text-xs uppercase font-semibold text-slate-500">Target</div>
@@ -108,10 +119,14 @@
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <span class="font-bold text-emerald-700">{{ number_format($log->calories, 0) }} kkal</span>
-                                    <form method="POST" action="{{ route('diary.update', $log) }}" class="flex items-center gap-1">
+                                    <form method="POST" action="{{ route('diary.update', $log) }}" class="flex items-center gap-1.5">
                                         @csrf
                                         @method('PUT')
-                                        <input type="hidden" name="meal_type" value="{{ $log->meal_type }}">
+                                        <select name="meal_type" class="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+                                            @foreach(\App\Services\DailySummaryService::MEAL_TYPES as $mKey => $mLabel)
+                                                <option value="{{ $mKey }}" @selected($log->meal_type === $mKey)>{{ $mLabel }}</option>
+                                            @endforeach
+                                        </select>
                                         <input type="number" step="1" min="1" max="5000" name="quantity_g" value="{{ number_format($log->quantity_g, 0, '.', '') }}" class="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs text-right">
                                         <button type="submit" class="text-xs font-semibold text-slate-600 hover:text-emerald-700 cursor-pointer">Ubah</button>
                                     </form>
@@ -139,10 +154,11 @@
             <button type="button" onclick="closeDiaryModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
         </div>
 
-        <div class="flex gap-2 border-b border-slate-200 pb-2 text-xs font-semibold">
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2 text-xs font-semibold">
             <button type="button" onclick="switchTab('search')" id="tab-btn-search" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer">Cari Makanan</button>
             <button type="button" onclick="switchTab('recent')" id="tab-btn-recent" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer">Terakhir</button>
             <button type="button" onclick="switchTab('favorite')" id="tab-btn-favorite" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer">Favorit</button>
+            <button type="button" onclick="switchTab('recipe')" id="tab-btn-recipe" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer">Resep Saya</button>
         </div>
 
         <div id="tab-search" class="space-y-3">
@@ -171,6 +187,27 @@
                 </button>
             @empty
                 <div class="p-3 text-xs text-slate-400">Belum ada makanan favorit.</div>
+            @endforelse
+        </div>
+
+        <div id="tab-recipe" class="hidden max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl text-sm">
+            @forelse($recipes as $rec)
+                @php $recNut = $rec->perServingNutrition(); @endphp
+                <form method="POST" action="{{ route('recipes.add-to-diary', $rec) }}" class="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-emerald-50/50">
+                    @csrf
+                    <input type="hidden" name="logged_at" value="{{ $date->toDateString() }}">
+                    <input type="hidden" name="meal_type" class="recipe-meal-type-input" value="breakfast">
+                    <div>
+                        <div class="font-medium text-slate-800">{{ $rec->name }}</div>
+                        <div class="text-xs text-slate-500">{{ number_format($recNut['calories'], 0) }} kkal/porsi</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="number" step="0.25" min="0.25" max="20" name="portions" value="1" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs text-right" title="Porsi">
+                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer">+ Pilih</button>
+                    </div>
+                </form>
+            @empty
+                <div class="p-3 text-xs text-slate-400">Belum ada resep pribadi. Buat di menu Resep.</div>
             @endforelse
         </div>
 
@@ -214,6 +251,9 @@
 
     function openDiaryModal(mealKey, mealLabel) {
         document.getElementById('selected-meal-type').value = mealKey;
+        document.querySelectorAll('.recipe-meal-type-input').forEach(el => {
+            el.value = mealKey;
+        });
         document.getElementById('modal-meal-label').textContent = mealLabel;
         document.getElementById('diary-modal').classList.remove('hidden');
         document.getElementById('food-search-input').focus();
@@ -224,13 +264,16 @@
     }
 
     function switchTab(tab) {
-        ['search', 'recent', 'favorite'].forEach(t => {
+        ['search', 'recent', 'favorite', 'recipe'].forEach(t => {
             document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
             const btn = document.getElementById('tab-btn-' + t);
             btn.className = t === tab
                 ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer'
                 : 'px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 cursor-pointer';
         });
+        if (tab === 'recipe') {
+            document.getElementById('diary-store-form').classList.add('hidden');
+        }
     }
 
     function selectFood(food) {

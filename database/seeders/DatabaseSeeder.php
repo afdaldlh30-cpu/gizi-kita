@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             ArticleSeeder::class,
             FoodSeeder::class,
             CommonFoodSeeder::class,
+            FoodServingSeeder::class,
             ExerciseSeeder::class,
             UserSeeder::class,
         ]);

@@ -13,6 +13,8 @@ use App\Models\Measurement;
 use App\Models\Recipe;
 use App\Models\User;
 use App\Services\BmiService;
+use App\Services\DailySummaryService;
+use App\Services\EnergyRequirementService;
 use App\Services\NutritionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -459,6 +461,23 @@ class GiziKitaTest extends TestCase
         $this->assertDatabaseHas('food_logs', [
             'user_id' => $owner->id,
             'food_id' => $food->id,
+            'meal_type' => 'breakfast',
+            'calories' => 360,
+        ]);
+
+        // Add recipe to dinner & snack as well
+        $this->actingAs($owner, 'web')
+            ->post("/resep/{$recipe->id}/ke-diary", [
+                'logged_at' => now()->toDateString(),
+                'meal_type' => 'dinner',
+                'portions' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('food_logs', [
+            'user_id' => $owner->id,
+            'food_id' => $food->id,
+            'meal_type' => 'dinner',
             'calories' => 360,
         ]);
 
@@ -472,5 +491,124 @@ class GiziKitaTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertDatabaseMissing('users', ['id' => $owner->id]);
+    }
+
+    public function test_updated_bmi_and_energy_calculator_scenarios(): void
+    {
+        // 1. Dewasa laki-laki, Body Fat kosong, Aktivitas kosong -> asumsi aktivitas rendah + "Belum tersedia"
+        $maleEmpty = $this->post('/kalkulator-imt', [
+            'weight_kg' => 70,
+            'height_cm' => 170,
+            'age' => 25,
+            'gender' => 'L',
+        ]);
+        $maleEmpty->assertOk()
+            ->assertSee('24,2')
+            ->assertSee('Normal')
+            ->assertSee('Belum tersedia')
+            ->assertSee('asumsi aktivitas rendah');
+
+        $expectedMaleEer = EnergyRequirementService::estimate(70, 170, 25, 'L', null);
+        $this->assertTrue($expectedMaleEer['assumed_activity']);
+        $maleEmpty->assertSee(number_format($expectedMaleEer['eer_kcal']));
+
+        // 2. Dewasa perempuan, Body Fat terisi, Aktivitas terisi, Distribusi lemak + Catatan terisi
+        $femaleFilled = $this->post('/kalkulator-imt', [
+            'weight_kg' => 58,
+            'height_cm' => 160,
+            'age' => 28,
+            'gender' => 'P',
+            'activity_level' => 'active',
+            'body_fat' => 24.5,
+            'body_fat_method' => 'BIA',
+            'fat_distribution' => 'abdomen',
+            'body_notes' => 'Pengukuran pagi hari sebelum sarapan.',
+        ]);
+        $femaleFilled->assertOk()
+            ->assertSee('22,7')
+            ->assertSee('24,5%')
+            ->assertSee('BIA')
+            ->assertSee('Lebih terlihat pada area perut')
+            ->assertSee('Pengukuran pagi hari sebelum sarapan.');
+
+        $expectedFemaleEer = EnergyRequirementService::estimate(58, 160, 28, 'P', 'active');
+        $this->assertFalse($expectedFemaleEer['assumed_activity']);
+        $femaleFilled->assertSee(number_format($expectedFemaleEer['eer_kcal']));
+
+        // 3. Anak dan remaja (< 18 th) dengan Body Fat terisi -> IMT/U, tanpa EER dewasa, tanpa kategori Body Fat dewasa
+        $youth = $this->post('/kalkulator-imt', [
+            'weight_kg' => 48,
+            'height_cm' => 158,
+            'age' => 14,
+            'gender' => 'P',
+            'body_fat' => 20.0,
+            'body_fat_method' => 'BIA',
+        ]);
+        $youth->assertOk()
+            ->assertSee('IMT/U')
+            ->assertSee('Tahap Pertumbuhan')
+            ->assertSee('Kategori persentase lemak tubuh dewasa tidak ditampilkan untuk usia di bawah 18 tahun')
+            ->assertDontSee('kkal / hari (estimasi EER)');
+    }
+
+    public function test_deficit_surplus_and_maintenance_goal_planning(): void
+    {
+        $user = User::factory()->create();
+        $user->profile()->update(['birth_date' => now()->subYears(26)->toDateString(), 'gender' => 'L']);
+
+        // 1. Defisit Sedang (-500) + target_weight_kg -> TDEE - 500, macro 40/30/30, estimated weeks
+        $this->actingAs($user, 'web')
+            ->put('/target-kalori', [
+                'mode' => 'auto',
+                'weight_kg' => 80,
+                'height_cm' => 175,
+                'target_weight_kg' => 75,
+                'activity_level' => 'moderate',
+                'goal' => 'lose',
+                'goal_pace' => 'moderate',
+            ])
+            ->assertRedirect();
+
+        $target = $user->nutritionTarget()->firstOrFail();
+        $this->assertSame('lose', $target->goal);
+        $this->assertSame(-500, $target->calorie_adjustment);
+        $this->assertSame($target->tdee_kcal - 500, $target->calories);
+        $this->assertSame(11, NutritionService::estimatedWeeksToGoal(80, 75, -500));
+
+        // 2. Defisit Agresif pada berat rendah -> warning batas aman (< 1500 kkal untuk L)
+        $this->actingAs($user, 'web')
+            ->put('/target-kalori', [
+                'mode' => 'auto',
+                'weight_kg' => 52,
+                'height_cm' => 165,
+                'activity_level' => 'sedentary',
+                'goal' => 'lose',
+                'goal_pace' => 'aggressive',
+            ])
+            ->assertSessionHas('warning');
+
+        // 3. Surplus Ringan (+250) + goalStatus evaluation
+        $this->actingAs($user, 'web')
+            ->put('/target-kalori', [
+                'mode' => 'auto',
+                'weight_kg' => 58,
+                'height_cm' => 172,
+                'target_weight_kg' => 63,
+                'activity_level' => 'light',
+                'goal' => 'gain',
+                'goal_pace' => 'mild',
+            ])
+            ->assertRedirect();
+
+        $surplusTarget = $user->nutritionTarget()->firstOrFail();
+        $this->assertSame('gain', $surplusTarget->goal);
+        $this->assertSame(250, $surplusTarget->calorie_adjustment);
+
+        $statusOk = NutritionService::goalStatus('gain', $surplusTarget->calories, $surplusTarget->calories, $surplusTarget->tdee_kcal);
+        $this->assertSame('Surplus Tercapai', $statusOk['label']);
+
+        $summary = DailySummaryService::forDate($user->fresh(), today());
+        $this->assertArrayHasKey('goal_status', $summary);
+        $this->assertArrayHasKey('net_calories', $summary);
     }
 }

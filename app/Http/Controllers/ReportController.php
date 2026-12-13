@@ -122,18 +122,30 @@ class ReportController extends Controller
         }
 
         $divisor = max(1, $loggedDays);
-        $avgCalories = round(collect($daily)->sum('calories') / $divisor, 0);
+        $totalCalories = collect($daily)->sum('calories');
+        $avgCalories = round($totalCalories / $divisor, 0);
         $avgCarb = round(collect($daily)->sum('carbohydrate') / $divisor, 1);
         $avgProt = round(collect($daily)->sum('protein') / $divisor, 1);
         $avgFat = round(collect($daily)->sum('fat') / $divisor, 1);
         $totalBurned = round(collect($daily)->sum('burned'), 0);
+        $avgNetCalories = round(($totalCalories - $totalBurned) / $divisor, 0);
+
+        $tdee = $target?->tdee_kcal;
+        $avgBalanceVsTdee = $tdee && $loggedDays > 0 ? (int) round($avgNetCalories - $tdee) : null;
+        $estWeightChangeKg = $tdee && $loggedDays > 0
+            ? round((($totalCalories - $totalBurned) - ($tdee * $loggedDays)) / 7700, 2)
+            : null;
 
         $insights = [];
         if ($loggedDays === 0) {
             $insights[] = 'Belum ada catatan makanan pada periode ini. Mulai catat makanan di Food Diary untuk melihat analisis.';
         } else {
             $insights[] = "Anda mencatat makanan pada {$loggedDays} dari {$days} hari terakhir.";
-            if ($target && $avgCalories > 0) {
+            if ($avgBalanceVsTdee !== null) {
+                $goalLabel = NutritionService::GOAL_LABELS[$target->goal ?? 'maintain'] ?? 'Target';
+                $balanceText = $avgBalanceVsTdee <= 0 ? 'defisit '.abs($avgBalanceVsTdee).' kkal/hari' : "surplus +{$avgBalanceVsTdee} kkal/hari";
+                $insights[] = "Tujuan aktif ({$goalLabel}): rata-rata kalori bersih menghasilkan {$balanceText} terhadap TDEE.";
+            } elseif ($target && $avgCalories > 0) {
                 $diff = $avgCalories - $target->calories;
                 $insights[] = $diff > 100
                     ? "Rata-rata kalori masuk (+{$diff} kkal) berada di atas target harian Anda."
@@ -150,6 +162,9 @@ class ReportController extends Controller
             'daily' => $daily,
             'logged_days' => $loggedDays,
             'avg_calories' => $avgCalories,
+            'avg_net_calories' => $avgNetCalories,
+            'avg_balance_vs_tdee' => $avgBalanceVsTdee,
+            'est_weight_change_kg' => $estWeightChangeKg,
             'avg_carbohydrate' => $avgCarb,
             'avg_protein' => $avgProt,
             'avg_fat' => $avgFat,

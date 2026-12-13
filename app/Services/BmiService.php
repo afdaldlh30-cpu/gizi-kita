@@ -65,4 +65,57 @@ class BmiService
             ],
         };
     }
+
+    /**
+     * Interpretasi IMT anak & remaja (< 18 tahun) berdasarkan usia dan jenis kelamin
+     * (mengacu pada rentang IMT/U WHO 2007, bukan kategori dewasa Kemenkes RI).
+     *
+     * @return array{label: string, badge_class: string, advice: string, reference_range: string}
+     */
+    public static function youthInterpretation(float $bmi, int $age, string $gender): array
+    {
+        // Perkiraan batas P5 (kurus), P85 (gizi lebih), P95 (obesitas) menurut usia & jenis kelamin (5-17 tahun).
+        $clampedAge = max(5, min(17, $age));
+        $t = ($clampedAge - 5) / 12;
+
+        if ($gender === 'L') {
+            $thin = 13.8 + $t * 3.7;
+            $over = 16.8 + $t * 7.6;
+            $obese = 18.4 + $t * 9.6;
+        } else {
+            $thin = 13.5 + $t * 3.8;
+            $over = 17.0 + $t * 7.8;
+            $obese = 18.8 + $t * 10.2;
+        }
+
+        $genderLabel = $gender === 'L' ? 'laki-laki' : 'perempuan';
+        $rangeText = sprintf('Referensi IMT/U usia %d th (%s): normal sekitar %.1f – %.1f', $age, $genderLabel, $thin, $over);
+
+        return match (true) {
+            $bmi < $thin => [
+                'label' => 'Di Bawah Rentang Normal Usia (IMT/U)',
+                'badge_class' => 'bg-sky-100 text-sky-800 border-sky-200',
+                'advice' => 'Berdasarkan usia dan jenis kelamin, IMT berada di bawah rentang normal pertumbuhan. Fokus pada asupan bergizi seimbang dan konsultasikan kurva pertumbuhan Z-score dengan tenaga kesehatan.',
+                'reference_range' => $rangeText,
+            ],
+            $bmi <= $over => [
+                'label' => 'Dalam Rentang Normal Usia (IMT/U)',
+                'badge_class' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                'advice' => 'Berdasarkan usia dan jenis kelamin, IMT berada dalam rentang pertumbuhan normal. Pertahankan pola makan bergizi seimbang dan aktivitas fisik harian.',
+                'reference_range' => $rangeText,
+            ],
+            $bmi <= $obese => [
+                'label' => 'Di Atas Rentang Normal Usia (IMT/U)',
+                'badge_class' => 'bg-amber-100 text-amber-800 border-amber-200',
+                'advice' => 'Berdasarkan usia dan jenis kelamin, IMT berada di atas rentang normal pertumbuhan. Dorong kebiasaan makan seimbang, kurangi minuman manis, dan tingkatkan aktivitas bermain/olahraga tanpa diet ketat.',
+                'reference_range' => $rangeText,
+            ],
+            default => [
+                'label' => 'Jauh di Atas Rentang Normal Usia (IMT/U)',
+                'badge_class' => 'bg-rose-100 text-rose-800 border-rose-200',
+                'advice' => 'Berdasarkan usia dan jenis kelamin, IMT perlu dievaluasi lebih lanjut pada kurva pertumbuhan resmi (IMT/U) bersama dokter anak atau ahli gizi.',
+                'reference_range' => $rangeText,
+            ],
+        };
+    }
 }

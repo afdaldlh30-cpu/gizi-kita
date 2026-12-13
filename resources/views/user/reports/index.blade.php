@@ -48,6 +48,23 @@
         </div>
     </div>
 
+    @if($report['avg_balance_vs_tdee'] !== null)
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4 text-sm">
+            <div>
+                <span class="text-slate-500">Rata-rata Defisit/Surplus Bersih:</span>
+                <strong class="{{ $report['avg_balance_vs_tdee'] <= 0 ? 'text-emerald-700' : 'text-sky-700' }}">
+                    {{ $report['avg_balance_vs_tdee'] <= 0 ? 'Defisit '.abs($report['avg_balance_vs_tdee']).' kkal/hari' : 'Surplus +'.$report['avg_balance_vs_tdee'].' kkal/hari' }}
+                </strong>
+            </div>
+            @if($report['est_weight_change_kg'] !== null)
+                <div>
+                    <span class="text-slate-500">Estimasi perubahan berat periode ini:</span>
+                    <strong class="text-slate-900">{{ $report['est_weight_change_kg'] > 0 ? '+'.$report['est_weight_change_kg'] : $report['est_weight_change_kg'] }} kg</strong>
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h2 class="font-bold text-slate-900 mb-3">Insight Progres</h2>
         <ul class="list-disc list-inside space-y-1 text-sm text-slate-700">

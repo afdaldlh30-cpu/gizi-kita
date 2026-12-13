@@ -84,6 +84,11 @@ class User extends Authenticatable
         return $this->profile?->goal;
     }
 
+    public function getGoalPaceAttribute(): ?string
+    {
+        return $this->profile?->goal_pace;
+    }
+
     public function getBirthDateAttribute(): ?Carbon
     {
         return $this->profile?->birth_date;

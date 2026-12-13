@@ -16,6 +16,8 @@ class Profile extends Model
         'weight_kg',
         'activity_level',
         'goal',
+        'goal_pace',
+        'target_weight_kg',
         'photo',
     ];
 
@@ -25,6 +27,7 @@ class Profile extends Model
             'birth_date' => 'date',
             'height_cm' => 'decimal:2',
             'weight_kg' => 'decimal:2',
+            'target_weight_kg' => 'decimal:2',
         ];
     }
 

@@ -46,12 +46,18 @@ class FoodDiaryController extends Controller
             ->limit(15)
             ->get();
 
+        $recipes = $user->recipes()
+            ->with('items.food')
+            ->orderBy('name')
+            ->get();
+
         return view('user.diary.index', [
             'user' => $user,
             'date' => $date,
             'summary' => $summary,
             'recentFoods' => $recentFoods,
             'favoriteFoods' => $favoriteFoods,
+            'recipes' => $recipes,
             'disclaimer' => NutritionService::DISCLAIMER,
         ]);
     }

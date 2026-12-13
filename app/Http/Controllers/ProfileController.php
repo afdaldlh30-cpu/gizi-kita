@@ -35,6 +35,8 @@ class ProfileController extends Controller
             'weight_kg' => ['nullable', 'numeric', 'min:20', 'max:300'],
             'activity_level' => ['nullable', Rule::in(array_keys(NutritionService::ACTIVITY_LABELS))],
             'goal' => ['nullable', Rule::in(array_keys(NutritionService::GOAL_LABELS))],
+            'goal_pace' => ['nullable', Rule::in(array_keys(NutritionService::PACE_LABELS))],
+            'target_weight_kg' => ['nullable', 'numeric', 'min:25', 'max:300'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -57,6 +59,8 @@ class ProfileController extends Controller
                 'weight_kg' => $data['weight_kg'] ?? $user->profile?->weight_kg,
                 'activity_level' => $data['activity_level'] ?? $user->profile?->activity_level,
                 'goal' => $data['goal'] ?? $user->profile?->goal,
+                'goal_pace' => $data['goal_pace'] ?? $user->profile?->goal_pace,
+                'target_weight_kg' => array_key_exists('target_weight_kg', $data) ? $data['target_weight_kg'] : $user->profile?->target_weight_kg,
             ]
         );
 

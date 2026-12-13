@@ -43,13 +43,19 @@
                 <span class="text-3xl font-extrabold text-slate-900">{{ number_format($todaySummary['consumed']['calories']) }}</span>
                 <span class="text-sm text-slate-500">/ {{ number_format($todaySummary['target_calories']) }} kkal</span>
             </div>
-            <p class="mt-2 text-xs {{ $todaySummary['remaining_calories'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }} font-medium">
-                Sisa hari ini: {{ number_format($todaySummary['remaining_calories']) }} kkal
-                @if($todaySummary['burned_calories'] > 0)
-                    (+{{ number_format($todaySummary['burned_calories']) }} olahraga)
-                @endif
-            </p>
-            <a href="{{ route('diary.index') }}" class="mt-4 inline-block text-xs font-semibold text-emerald-700 hover:underline">Buka Food Diary &rarr;</a>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold border {{ $todaySummary['goal_status']['badge_class'] }}">
+                    {{ $todaySummary['goal_status']['label'] }}
+                </span>
+                <span class="text-xs {{ $todaySummary['remaining_calories'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }} font-medium">
+                    Sisa: {{ number_format($todaySummary['remaining_calories']) }} kkal
+                    @if($todaySummary['burned_calories'] > 0)
+                        (+{{ number_format($todaySummary['burned_calories']) }} olahraga)
+                    @endif
+                </span>
+            </div>
+            <p class="mt-1.5 text-xs text-slate-500">{{ $todaySummary['goal_status']['detail'] }}</p>
+            <a href="{{ route('diary.index') }}" class="mt-3 inline-block text-xs font-semibold text-emerald-700 hover:underline">Buka Food Diary &rarr;</a>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
