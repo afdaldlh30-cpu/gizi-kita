@@ -76,7 +76,7 @@ class ProfileController extends Controller
             'delete_password' => ['required', 'string'],
         ]);
 
-        if (! hash_equals((string) $user->password, (string) $request->input('delete_password'))) {
+        if (! $user->verifyPassword((string) $request->input('delete_password'))) {
             return back()->withErrors([
                 'delete_password' => 'Kata sandi konfirmasi tidak sesuai.',
             ]);

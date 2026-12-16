@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login Admin — Gizi-Kita</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-gizi-kita.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-2xl p-8 shadow-2xl">
-        <div class="flex items-center gap-2.5 mb-6">
-            <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white text-sm font-extrabold">GK</span>
+        <div class="mb-6">
+            <img src="{{ asset('images/logo-gizi-kita.png') }}" alt="Gizi-Kita" class="h-12 w-auto object-contain mb-3">
             <div>
                 <h1 class="text-xl font-bold text-slate-900">Portal Admin Gizi-Kita</h1>
                 <p class="text-xs text-slate-500">Khusus pengelola konten &amp; data aplikasi</p>

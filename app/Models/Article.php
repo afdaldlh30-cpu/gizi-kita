@@ -45,4 +45,25 @@ class Article extends Model
     {
         return $query->where('is_published', true);
     }
+
+    /**
+     * Resolve the article thumbnail URL or category-based fallback illustration.
+     */
+    public function thumbnailUrl(): ?string
+    {
+        if ($this->thumbnail) {
+            return asset('storage/'.$this->thumbnail);
+        }
+
+        $categoryImages = [
+            'gizi-seimbang' => 'images/articles/gizi-seimbang.png',
+            'tips-kesehatan' => 'images/articles/tips-kesehatan.jpg',
+            'kebutuhan-nutrisi' => 'images/articles/kebutuhan-nutrisi.jpg',
+            'pola-makan-sehat' => 'images/articles/pola-makan-sehat.jpg',
+        ];
+
+        $path = $categoryImages[$this->category?->slug] ?? null;
+
+        return $path ? asset($path) : null;
+    }
 }

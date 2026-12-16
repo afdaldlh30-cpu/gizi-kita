@@ -19,6 +19,7 @@ use App\Services\NutritionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class GiziKitaTest extends TestCase
@@ -610,5 +611,25 @@ class GiziKitaTest extends TestCase
         $summary = DailySummaryService::forDate($user->fresh(), today());
         $this->assertArrayHasKey('goal_status', $summary);
         $this->assertArrayHasKey('net_calories', $summary);
+    }
+
+    public function test_passwords_are_bcrypt_hashed_with_varchar_preview(): void
+    {
+        $user = User::factory()->create(['password' => 'rahasia123']);
+        $admin = Admin::create([
+            'name' => 'Admin Baru',
+            'email' => 'adminbaru@gizikita.test',
+            'password' => 'adminrahasia',
+        ]);
+
+        $this->assertStringStartsWith('$2y$', $user->password);
+        $this->assertTrue(Hash::check('rahasia123', $user->password));
+        $this->assertSame('rahasia123', $user->password_plain);
+        $this->assertTrue($user->verifyPassword('rahasia123'));
+
+        $this->assertStringStartsWith('$2y$', $admin->password);
+        $this->assertTrue(Hash::check('adminrahasia', $admin->password));
+        $this->assertSame('adminrahasia', $admin->password_plain);
+        $this->assertTrue($admin->verifyPassword('adminrahasia'));
     }
 }

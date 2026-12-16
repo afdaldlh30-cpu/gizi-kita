@@ -5,6 +5,7 @@
 
 @section('content')
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
     <table class="min-w-full divide-y divide-slate-200 text-sm">
         <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
             <tr>
@@ -42,6 +43,7 @@
             @endforelse
         </tbody>
     </table>
+    </div>
     @if($suggestions->hasPages())
         <div class="px-5 py-3 border-t border-slate-100">{{ $suggestions->links() }}</div>
     @endif

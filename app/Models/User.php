@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HashesPasswordWithPlainPreview;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -14,16 +15,18 @@ use Illuminate\Support\Carbon;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HashesPasswordWithPlainPreview, Notifiable;
 
     protected $fillable = [
         'name',
         'email',
         'password',
+        'password_plain',
     ];
 
     protected $hidden = [
         'password',
+        'password_plain',
         'remember_token',
     ];
 

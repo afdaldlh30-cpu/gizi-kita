@@ -58,8 +58,10 @@
         <div class="grid md:grid-cols-3 gap-6">
             @forelse($latestArticles as $article)
                 <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
-                    @if($article->thumbnail)
-                        <img src="{{ asset('storage/'.$article->thumbnail) }}" alt="{{ $article->title }}" class="h-44 w-full object-cover">
+                    @if($thumbnailUrl = $article->thumbnailUrl())
+                        <div class="h-44 w-full bg-white border-b border-slate-100 flex items-center justify-center overflow-hidden p-3">
+                            <img src="{{ $thumbnailUrl }}" alt="{{ $article->title }}" class="h-full w-full object-contain">
+                        </div>
                     @else
                         <div class="h-44 bg-gradient-to-br from-emerald-100 to-teal-50 flex items-center justify-center text-emerald-700 font-semibold text-sm">
                             {{ $article->category->name }}

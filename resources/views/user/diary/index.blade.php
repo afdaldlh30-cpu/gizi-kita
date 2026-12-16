@@ -117,9 +117,9 @@
                                         &bull; K {{ number_format($log->carbohydrate, 1) }}g &bull; P {{ number_format($log->protein, 1) }}g &bull; L {{ number_format($log->fat, 1) }}g
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-3">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                                     <span class="font-bold text-emerald-700">{{ number_format($log->calories, 0) }} kkal</span>
-                                    <form method="POST" action="{{ route('diary.update', $log) }}" class="flex items-center gap-1.5">
+                                    <form method="POST" action="{{ route('diary.update', $log) }}" class="flex flex-wrap items-center gap-1.5">
                                         @csrf
                                         @method('PUT')
                                         <select name="meal_type" class="rounded-lg border border-slate-200 px-2 py-1 text-xs">

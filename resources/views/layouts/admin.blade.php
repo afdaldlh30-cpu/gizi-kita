@@ -5,15 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin Panel — Gizi-Kita')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-gizi-kita.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800 antialiased">
     <div class="min-h-screen flex flex-col md:flex-row">
         <aside class="w-full md:w-64 bg-slate-900 text-slate-200 flex-shrink-0 flex flex-col">
             <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 font-bold text-white">
-                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">GK</span>
-                    <span>Admin Gizi-Kita</span>
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 font-bold text-white">
+                    <span class="inline-flex items-center rounded-lg bg-white px-2 py-1">
+                        <img src="{{ asset('images/logo-gizi-kita.png') }}" alt="Gizi-Kita" class="h-7 w-auto object-contain">
+                    </span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Admin</span>
                 </a>
             </div>
 

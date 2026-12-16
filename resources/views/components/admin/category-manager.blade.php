@@ -16,6 +16,7 @@
     </form>
 
     <div class="md:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
                 <tr>
@@ -40,5 +41,6 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
     </div>
 </div>

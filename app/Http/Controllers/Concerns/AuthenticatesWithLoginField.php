@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 trait AuthenticatesWithLoginField
 {
     /**
-     * Authenticate an account by email or name using plain-text comparison.
+     * Authenticate an account by email or name using bcrypt verification.
      *
      * @param  class-string<Model>  $modelClass
      */
@@ -48,7 +48,7 @@ trait AuthenticatesWithLoginField
             ->orWhere('name', $credentials['login'])
             ->first();
 
-        if ($account && hash_equals((string) $account->password, (string) $credentials['password'])) {
+        if ($account && $account->verifyPassword((string) $credentials['password'])) {
             Auth::guard($guard)->login($account, $request->boolean('remember'));
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
