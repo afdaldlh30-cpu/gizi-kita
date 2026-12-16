@@ -21,7 +21,7 @@ class FoodController extends Controller
         $foods = Food::visibleTo($user)
             ->with('category')
             ->when($request->filled('kategori'), fn ($q) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $request->string('kategori'))))
-            ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->string('q')->trim().'%'))
+            ->when($request->filled('q'), fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower((string) $request->string('q')->trim()).'%']))
             ->orderBy('name')
             ->paginate(12)
             ->withQueryString();

@@ -20,12 +20,14 @@ class FoodSearchController extends Controller
         /** @var User|null $user */
         $user = Auth::guard('web')->user();
 
+        $qLower = mb_strtolower($q);
+
         $foods = Food::visibleTo($user)
             ->with(['category:id,name', 'servings:id,food_id,label,grams'])
-            ->where('name', 'like', "%{$q}%")
+            ->whereRaw('LOWER(name) LIKE ?', ["%{$qLower}%"])
             ->orderByRaw(
                 'CASE WHEN LOWER(name) = ? THEN 0 WHEN LOWER(name) LIKE ? THEN 1 WHEN LOWER(name) LIKE ? THEN 2 ELSE 3 END, LENGTH(name) ASC, name ASC',
-                [mb_strtolower($q), mb_strtolower($q).',%', mb_strtolower($q).'%']
+                [$qLower, $qLower.',%', $qLower.'%']
             )
             ->limit(30)
             ->get()

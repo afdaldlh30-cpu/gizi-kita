@@ -17,8 +17,8 @@ class ArticleController extends Controller
             ->with(['category', 'admin'])
             ->when($request->filled('kategori'), fn ($q) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $request->string('kategori'))))
             ->when($request->filled('q'), function ($q) use ($request) {
-                $term = '%'.$request->string('q')->trim().'%';
-                $q->where(fn ($sub) => $sub->where('title', 'like', $term)->orWhere('excerpt', 'like', $term));
+                $term = '%'.mb_strtolower((string) $request->string('q')->trim()).'%';
+                $q->where(fn ($sub) => $sub->whereRaw('LOWER(title) LIKE ?', [$term])->orWhereRaw('LOWER(excerpt) LIKE ?', [$term]));
             })
             ->latest('published_at')
             ->paginate(9)
