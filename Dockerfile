@@ -45,8 +45,11 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && npm run build \
     && rm -rf node_modules
 
-# Prepare storage & cache permissions
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database
+# Prepare storage, cache, and Apache permissions (compatible with non-root UID 1000 on Hugging Face Spaces)
+RUN mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database \
+    && chmod -R a+rwX /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database /var/www/html/public /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chmod 666 /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf
 
 # Copy startup script
 COPY docker/start.sh /usr/local/bin/start.sh

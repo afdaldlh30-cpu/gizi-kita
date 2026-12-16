@@ -13,7 +13,9 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     if [ ! -f "${DB_PATH}" ]; then
         mkdir -p "$(dirname "${DB_PATH}")"
         touch "${DB_PATH}"
-        chown www-data:www-data "${DB_PATH}"
+        if [ "$(id -u)" = "0" ]; then
+            chown www-data:www-data "${DB_PATH}"
+        fi
     fi
 fi
 
