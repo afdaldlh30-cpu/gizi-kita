@@ -632,4 +632,53 @@ class GiziKitaTest extends TestCase
         $this->assertSame('adminrahasia', $admin->password_plain);
         $this->assertTrue($admin->verifyPassword('adminrahasia'));
     }
+
+    public function test_strong_password_validation_on_register_and_profile_update(): void
+    {
+        $weakPayload = [
+            'name' => 'Pengguna Baru',
+            'email' => 'baru@gizikita.test',
+            'birth_date' => '2000-01-15',
+            'gender' => 'L',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ];
+
+        $this->post('/register', $weakPayload)
+            ->assertSessionHasErrors('password');
+
+        $strongPayload = array_merge($weakPayload, [
+            'password' => 'GiziKita1!',
+            'password_confirmation' => 'GiziKita1!',
+        ]);
+
+        $this->post('/register', $strongPayload)
+            ->assertRedirect('/dashboard');
+
+        $user = User::where('email', 'baru@gizikita.test')->firstOrFail();
+
+        $this->actingAs($user, 'web')
+            ->put('/profil', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'birth_date' => '2000-01-15',
+                'gender' => 'L',
+                'password' => 'lemah123',
+                'password_confirmation' => 'lemah123',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->actingAs($user, 'web')
+            ->put('/profil', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'birth_date' => '2000-01-15',
+                'gender' => 'L',
+                'password' => 'BaruKuat2@',
+                'password_confirmation' => 'BaruKuat2@',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue($user->fresh()->verifyPassword('BaruKuat2@'));
+    }
 }

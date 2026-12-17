@@ -45,6 +45,7 @@
                     <input type="password" name="password_confirmation" required minlength="8" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
                 </div>
             </div>
+            <p class="text-xs text-slate-500 -mt-2">Minimal 8 karakter, wajib mengandung huruf besar, huruf kecil, angka, dan karakter khusus (mis. <code>GiziKita1!</code>).</p>
 
             <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition cursor-pointer">
                 Daftar Akun

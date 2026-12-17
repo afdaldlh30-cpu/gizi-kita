@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -45,7 +46,7 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
             'birth_date' => ['required', 'date', 'before:today'],
             'gender' => ['required', Rule::in(['L', 'P'])],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
         ]);
 
         $user = DB::transaction(function () use ($data) {

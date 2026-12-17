@@ -78,6 +78,7 @@
                     <input type="password" name="password_confirmation" minlength="8" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none">
                 </div>
             </div>
+            <p class="text-xs text-slate-500">Jika ingin mengganti kata sandi: minimal 8 karakter, wajib mengandung huruf besar, huruf kecil, angka, dan karakter khusus (mis. <code>GiziKita1!</code>).</p>
 
             <div class="pt-2">
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition cursor-pointer">

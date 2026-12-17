@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -37,7 +38,7 @@ class ProfileController extends Controller
             'goal' => ['nullable', Rule::in(array_keys(NutritionService::GOAL_LABELS))],
             'goal_pace' => ['nullable', Rule::in(array_keys(NutritionService::PACE_LABELS))],
             'target_weight_kg' => ['nullable', 'numeric', 'min:25', 'max:300'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
         ]);
 
         $payload = [
